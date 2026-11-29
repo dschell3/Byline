@@ -6,6 +6,7 @@ and whether anything has been assigned yet. Once ``has_work`` is true the
 web app shows My Work (P10) instead.
 
 ``GET`` and ``PATCH /me/profile`` serve the profile page (P18, SCRUM-17).
+``GET /me/points`` is the points ledger read back (P15, SCRUM-29).
 """
 
 from datetime import UTC, date, datetime
@@ -20,6 +21,7 @@ from sqlalchemy.orm import Session
 
 import assignments
 import files
+import points
 import sessions
 import work
 from db import get_db
@@ -136,6 +138,20 @@ def my_work(
         raise HTTPException(status.HTTP_404_NOT_FOUND, detail=NO_MEMBERSHIP)
     response.headers["Cache-Control"] = "no-store"
     return work.for_member(db, member)
+
+
+@router.get("/points", response_model=points.PointsResponse)
+def my_points(
+    response: Response,
+    user: CurrentUser = Depends(current_user),
+    db: Session = Depends(get_db),
+) -> points.PointsResponse:
+    """P15 My Points: the live total and every ledger row behind it, newest first."""
+    member = _home_membership(db, user.person.id)
+    if member is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, detail=NO_MEMBERSHIP)
+    response.headers["Cache-Control"] = "no-store"
+    return points.ledger_for(db, member)
 
 
 # --- Profile (SCRUM-17, page P18) ---------------------------------------------
