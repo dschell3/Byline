@@ -78,7 +78,13 @@ export default function MyWork({ timeZone }: { timeZone: string }) {
   const groups = state.groups.filter((group) => group.items.length > 0);
   return (
     <main className="flex-1 px-4 pb-12 pt-6 lg:px-14 lg:pt-14">
-      <h1 className="m-0 text-page-title tracking-[-0.01em]">My work</h1>
+      <div className="flex flex-wrap items-baseline justify-between gap-3">
+        <h1 className="m-0 text-page-title tracking-[-0.01em]">My work</h1>
+        {/* P15 is reached from here, not the sidebar (the P15 frame's "My work › My points"). */}
+        <Link to="/points" className="text-body font-semibold text-link">
+          My points
+        </Link>
+      </div>
       {groups.length === 0 && (
         <p className="m-0 mt-2 text-body text-ink-body">Nothing to show right now.</p>
       )}
