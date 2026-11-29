@@ -104,3 +104,49 @@ export function emptyMessage(filters: Filters): { title: string; detail: string 
       'Every submission from your team has an answer. New work shows up here the moment it is handed in.',
   };
 }
+
+// SCRUM-25: walking the queue one submission at a time.
+// The queue page hands the submission page the order it showed and the filters behind it,
+// so j/k can step through that order and a decision can load the next one.
+export type QueueTrail = { ids: number[]; filters: Filters };
+
+// What the queue and submission pages pass each other in the router's location state.
+export type QueueState = {
+  queue?: QueueTrail;
+  // Read out on the next page after a decision, e.g. "Approved Amara Okafor's wireframes."
+  decided?: string;
+};
+
+export function trailOf(queue: Queue, filters: Filters): QueueTrail {
+  return { ids: queue.rows.map((row) => row.submission_id), filters };
+}
+
+// The submission one step before or after `current`, or null at either end.
+export function stepThrough(ids: number[], current: number, step: 1 | -1): number | null {
+  const index = ids.indexOf(current);
+  if (index === -1) return ids[0] ?? null;
+  return ids[index + step] ?? null;
+}
+
+// Where to go once `current` has been decided. `fresh` is the queue asked for again with the
+// same filters, so anything someone else reviewed meanwhile has dropped out. The next one is
+// the first still waiting after `current` in the order the reviewer was walking; when that
+// runs out, whatever is left (work skipped with j, or handed in since). Null when nothing is.
+export function nextAfterDecision(ids: number[], current: number, fresh: number[]): number | null {
+  const waiting = new Set(fresh);
+  waiting.delete(current);
+  const after = ids.slice(ids.indexOf(current) + 1).find((id) => waiting.has(id));
+  if (after !== undefined) return after;
+  return fresh.find((id) => id !== current) ?? null;
+}
+
+// The line read out after a decision.
+export function decisionMessage(
+  decision: 'approved' | 'changes_requested',
+  internName: string,
+  assignmentTitle: string,
+): string {
+  return decision === 'approved'
+    ? `Approved ${internName}'s ${assignmentTitle}.`
+    : `Asked ${internName} for changes on ${assignmentTitle}.`;
+}
