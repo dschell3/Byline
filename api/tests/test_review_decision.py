@@ -9,17 +9,28 @@ requested, version 2 is waiting. Four criteria, each out of 5, so 20 in all.
 
 import os
 from collections.abc import Iterator
+from datetime import timedelta
 
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, select
 from sqlalchemy.orm import Session
 
+import points_ledger
 import ratelimit
 import review_decision
 from db import as_psycopg_url, get_db
 from main import app
-from models import Membership, Organization, Person, Review, Submission, Team
+from models import (
+    Assignment,
+    Membership,
+    Organization,
+    Person,
+    PointsLedger,
+    Review,
+    Submission,
+    Team,
+)
 from scripts import seed_submission as seeding
 from scripts.seed_submission import Seeded
 from security import hash_password
@@ -310,3 +321,124 @@ def test_the_history_carries_the_checklist_to_score_against(
     assert [c["id"] for c in criteria] == seeded.criterion_ids
     assert [c["position"] for c in criteria] == [1, 2, 3, 4]
     assert sum(c["max_points"] for c in criteria) == 20
+
+
+# --- SCRUM-28: automatic ledger entries ---------------------------------------
+
+
+def ledger_rows(db: Session, seeded: Seeded) -> list[PointsLedger]:
+    return list(
+        db.scalars(
+            select(PointsLedger)
+            .where(PointsLedger.membership_id == seeded.member_membership_id)
+            .order_by(PointsLedger.id)
+        )
+    )
+
+
+def test_approval_creates_points_award(client: TestClient, db: Session, seeded: Seeded) -> None:
+    sign_in(client, SUPERVISOR)
+    response = client.post(review_url(seeded), json=body(seeded, scores=(5, 3, 2, 2)))
+    assert response.status_code == 200, response.text
+
+    rows = ledger_rows(db, seeded)
+    assert len(rows) == 1
+    assert rows[0].amount == 12
+    assert rows[0].reason == f"Approved: {seeding.ASSIGNMENT_TITLE}"
+    assert rows[0].submission_id == seeded.version2_id
+    assert rows[0].actor_type == "person"
+    assert rows[0].actor_id == seeded.supervisor_membership_id
+
+
+def test_late_approval_creates_separate_penalty(
+    client: TestClient, db: Session, seeded: Seeded
+) -> None:
+    assignment = db.get(Assignment, seeded.assignment_id)
+    first = db.get(Submission, seeded.version1_id)
+    assert assignment is not None and first is not None
+
+    assignment.late_policy = "accepted_half_points"
+    assignment.due_at = first.submitted_at - timedelta(hours=1)
+    db.flush()
+
+    sign_in(client, SUPERVISOR)
+    response = client.post(review_url(seeded), json=body(seeded, scores=(5, 3, 2, 2)))
+    assert response.status_code == 200, response.text
+
+    rows = ledger_rows(db, seeded)
+    assert [row.amount for row in rows] == [12, -6]
+    assert [row.reason for row in rows] == [
+        f"Approved: {assignment.title}",
+        f"Late penalty: {assignment.title}",
+    ]
+    assert sum(row.amount for row in rows) == 6
+
+
+def test_changes_requested_earns_no_points(client: TestClient, db: Session, seeded: Seeded) -> None:
+    sign_in(client, SUPERVISOR)
+    response = client.post(
+        review_url(seeded),
+        json=body(seeded, decision="changes_requested", reason="Please revise."),
+    )
+    assert response.status_code == 200, response.text
+    assert ledger_rows(db, seeded) == []
+
+
+def test_duplicate_review_cannot_award_twice(
+    client: TestClient, db: Session, seeded: Seeded
+) -> None:
+    sign_in(client, SUPERVISOR)
+    assert client.post(review_url(seeded), json=body(seeded)).status_code == 200
+    assert client.post(review_url(seeded), json=body(seeded)).status_code == 409
+
+    rows = ledger_rows(db, seeded)
+    assert len(rows) == 1
+    assert rows[0].amount == 12
+
+
+def test_correction_reverses_award(client: TestClient, db: Session, seeded: Seeded) -> None:
+    sign_in(client, SUPERVISOR)
+    response = client.post(review_url(seeded), json=body(seeded))
+    assert response.status_code == 200
+
+    original = ledger_rows(db, seeded)[0]
+    actor = db.get(Membership, seeded.supervisor_membership_id)
+    assert actor is not None
+
+    correction = points_ledger.reverse_entry(db, original.id, actor, "Awarded incorrectly")
+
+    assert original.amount == 12
+    assert correction.amount == -12
+    assert correction.reverses_ledger_id == original.id
+    assert correction.reason == "Correction: Awarded incorrectly"
+    assert correction.actor_type == "person"
+    assert correction.actor_id == actor.id
+    assert correction.submission_id == seeded.version2_id
+
+    rows = ledger_rows(db, seeded)
+    assert len(rows) == 2
+    assert sum(row.amount for row in rows) == 0
+
+    db.refresh(original)
+    assert original.amount == 12
+
+
+def test_correction_needs_reason_and_cannot_reverse_twice(
+    client: TestClient, db: Session, seeded: Seeded
+) -> None:
+    sign_in(client, SUPERVISOR)
+    assert client.post(review_url(seeded), json=body(seeded)).status_code == 200
+
+    original = ledger_rows(db, seeded)[0]
+    actor = db.get(Membership, seeded.supervisor_membership_id)
+    assert actor is not None
+
+    with pytest.raises(ValueError, match="needs a reason"):
+        points_ledger.reverse_entry(db, original.id, actor, "   ")
+
+    points_ledger.reverse_entry(db, original.id, actor, "Duplicate award")
+
+    with pytest.raises(ValueError, match="already reversed"):
+        points_ledger.reverse_entry(db, original.id, actor, "Try again")
+
+    assert len(ledger_rows(db, seeded)) == 2
