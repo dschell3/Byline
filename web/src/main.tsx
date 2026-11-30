@@ -8,6 +8,7 @@ import AssignmentPage from './pages/AssignmentPage.tsx';
 import HomePage from './pages/HomePage.tsx';
 import InvitePage from './pages/InvitePage.tsx';
 import ProfilePage from './pages/ProfilePage.tsx';
+import MyPointsPage from './pages/MyPointsPage.tsx';
 import ReviewQueuePage from './pages/ReviewQueuePage.tsx';
 import SignInPage from './pages/SignInPage.tsx';
 import SubmissionPage from './pages/SubmissionPage.tsx';
@@ -31,6 +32,8 @@ createRoot(document.getElementById('root')!).render(
             <Route path="/a/:id" element={<AssignmentPage />} />
             {/* P19: the review queue, supervisors only (SCRUM-24). */}
             <Route path="/review" element={<ReviewQueuePage />} />
+            {/* P15: the member's points, read live from the ledger (SCRUM-29). */}
+            <Route path="/points" element={<MyPointsPage />} />
             {/* P14: one submission's versions, reviews and comments (SCRUM-22). */}
             <Route path="/s/:id" element={<SubmissionPage />} />
           </Route>

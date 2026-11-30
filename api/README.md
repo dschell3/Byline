@@ -304,6 +304,32 @@ python scripts/seed_submission.py amara@example.com --password "pick one"
 It creates the organization, team, supervisor and member if they are missing,
 and prints the two `/s/{id}` links. Running it again writes nothing new.
 
+## My Points (SCRUM-29)
+
+P15 (`/points`) reads one endpoint. The total is the SUM of the member's
+`points_ledger` rows on every call, never a stored number (SCRUM-69).
+
+| Endpoint | Behaviour |
+| --- | --- |
+| `GET /me/points` | Session required, `Cache-Control: no-store`. `{"total", "approved_pieces", "requirement", "entries"}`. `entries` newest first, each `{"id", "amount", "reason", "created_at", "kind", "assignment_id", "assignment_title", "submission_id", "awarded_by", "reverses_ledger_id"}`. 404 when the person has no active membership. |
+
+- `kind` is worked out from the row: `correction` when `reverses_ledger_id`
+  is set, `penalty` for a negative amount otherwise, else `award`.
+- `awarded_by` is the person behind a `person` actor; `null` for a `system`
+  row such as a late penalty.
+- `requirement` is the cohort's completion requirement. Nothing sets one yet,
+  so it is always `null` and the page shows the total without a progress bar.
+- `points.awarded_points(db, review)` is what an approval awards: the review
+  score, the sum of the review's criterion scores. SCRUM-28 writes the award
+  row with it; change the rule there and both sides follow.
+
+Nothing writes ledger rows until SCRUM-28, so seed one member's worth to see
+the page (an award, a late penalty and the correction that reverses it):
+
+```bash
+python scripts/seed_points.py amara@example.com --password "pick one"
+```
+
 ## Assignment page (SCRUM-18)
 
 The assignment page (P12, `/a/:id` in the web app) reads one endpoint.
@@ -459,6 +485,7 @@ runs, so import new model modules there as they are added.
 | `alembic.ini`, `alembic/` | Migration config and scripts |
 | `scripts/create_invite.py` | Dev helper: make an invite link (goes away with SCRUM-39/42) |
 | `scripts/seed_submission.py` | Dev helper: one member's reviewed, resubmitted submission for P13 and P14 (goes away with SCRUM-19 and the Sprint 4 review cards) |
+| `scripts/seed_points.py` | Dev helper: three ledger rows for P15 on top of seed_submission.py (goes away with SCRUM-28) |
 | `tests/` | pytest suite |
 | `requirements.txt` | Pinned dependencies |
 | `requirements-dev.txt` | Dev tools on top of the runtime pins (ruff) |

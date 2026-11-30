@@ -58,6 +58,7 @@ describe('pageTitle', () => {
     expect(pageTitle('/a/7')).toBe('Assignment');
     expect(pageTitle('/s/42')).toBe('Submission');
     expect(pageTitle('/review')).toBe('Review queue');
+    expect(pageTitle('/points')).toBe('My points');
     expect(pageTitle('/anything-else')).toBe('Byline');
   });
 });
