@@ -25,6 +25,7 @@ from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+import points_ledger
 import work
 from models import (
     AssessmentCriterion,
@@ -159,4 +160,8 @@ def decide(db: Session, submission: Submission, author: Membership, body: Review
     )
     submission.status = body.decision
     db.flush()
+
+    if body.decision == "approved":
+        points_ledger.award_for_review(db, submission, review, author)
+
     return review
