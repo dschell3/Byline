@@ -1,9 +1,12 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Button } from './ui/Button';
 import { Card } from './ui/Card';
+import { Kbd } from './ui/Kbd';
 import {
+  REASON_REQUIRED,
   buildReview,
   emptyDrafts,
+  hasReason,
   postReview,
   reviewFailure,
   runningScores,
@@ -11,11 +14,14 @@ import {
   type Decision,
   type ScoreDraft,
 } from '../lib/review';
+import { isTypingTarget, useShortcuts } from '../lib/shortcuts';
 import { reviewScoreLabel, type Criterion, type Submission } from '../lib/submission';
 
-// P20 (SCRUM-26): the supervisor scores every criterion, can write a reason, and approves or
+// P20 (SCRUM-26): the supervisor scores every criterion, writes a reason, and approves or
 // requests changes. It sits on the latest version of /s/:id while that version is waiting.
-// SCRUM-27 makes the reason required when changes are requested; it is optional here.
+// SCRUM-25: a approves and r requests changes, from anywhere on the page but a text field.
+// Esc leaves a field so the keys work again. Each key is printed on its button.
+// SCRUM-27: "Request changes" stays off until a reason is written; approving needs none.
 
 const FIELD =
   'w-full rounded-md border bg-surface px-3 text-body text-ink focus:outline focus:outline-2 focus:outline-primary';
@@ -90,22 +96,56 @@ export function ReviewForm({
   versionId,
   criteria,
   onReviewed,
+  autoFocus = false,
 }: {
   versionId: number;
   criteria: Criterion[];
   onReviewed: (submission: Submission) => void;
+  // Opened from the queue: start in the first score box so the reviewer can type straight away.
+  autoFocus?: boolean;
 }) {
   const [drafts, setDrafts] = useState(() => emptyDrafts(criteria));
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState<Decision | null>(null);
   const [checked, setChecked] = useState(false);
   const [error, setError] = useState('');
+  const formRef = useRef<HTMLFormElement>(null);
+  const reasonRef = useRef<HTMLTextAreaElement>(null);
+
+  const focusScore = (criterion: Criterion | undefined) =>
+    criterion && document.getElementById(`criterion-${criterion.id}-score`)?.focus();
+
+  useEffect(() => {
+    if (autoFocus) focusScore(criteria[0]);
+    // Only when the form first appears, not on every change to the criteria list.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [autoFocus]);
+
+  // Esc inside one of this form's fields gives the keys back to the page.
+  useEffect(() => {
+    function onKey(event: KeyboardEvent) {
+      const field = event.target as HTMLElement;
+      if (event.key !== 'Escape' || !isTypingTarget(field)) return;
+      if (!formRef.current?.contains(field)) return;
+      field.blur();
+    }
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, []);
+
+  const reasonWritten = hasReason(reason);
+  const reasonHintId = `review-reason-hint-${versionId}`;
 
   async function decide(decision: Decision) {
     setChecked(true);
+    if (decision === 'changes_requested' && !reasonWritten) {
+      setError(REASON_REQUIRED);
+      return;
+    }
     const input = buildReview(decision, criteria, drafts, reason);
     if (input === null) {
       setError('Score every criterion first.');
+      focusScore(criteria.find((c) => scoreProblem(drafts[c.id]?.score ?? '', c.max_points)));
       return;
     }
     setBusy(decision);
@@ -119,9 +159,21 @@ export function ReviewForm({
     }
   }
 
+  // r with no reason yet opens the reason box; with one written it sends the request.
+  function requestChanges() {
+    if (!reason.trim()) {
+      reasonRef.current?.focus();
+      return;
+    }
+    decide('changes_requested');
+  }
+
+  useShortcuts({ a: () => decide('approved'), r: requestChanges }, busy === null);
+
   return (
     <Card className="!p-5">
       <form
+        ref={formRef}
         aria-labelledby={`review-form-${versionId}`}
         noValidate
         onSubmit={(event) => event.preventDefault()}
@@ -156,9 +208,12 @@ export function ReviewForm({
         )}
 
         <label htmlFor="review-reason" className="mt-5 block">
-          <span className="block text-meta font-semibold text-ink">Reason (optional)</span>
+          <span className="block text-meta font-semibold text-ink">
+            Reason (needed to request changes)
+          </span>
           <textarea
             id="review-reason"
+            ref={reasonRef}
             value={reason}
             onChange={(event) => setReason(event.target.value)}
             rows={4}
@@ -178,20 +233,31 @@ export function ReviewForm({
             type="button"
             loading={busy === 'approved'}
             disabled={busy !== null}
+            aria-keyshortcuts="a"
             onClick={() => decide('approved')}
           >
             Approve
+            <Kbd>a</Kbd>
           </Button>
           <Button
             type="button"
             variant="secondary"
             loading={busy === 'changes_requested'}
-            disabled={busy !== null}
+            disabled={busy !== null || !reasonWritten}
+            aria-describedby={reasonWritten ? undefined : reasonHintId}
+            aria-keyshortcuts="r"
             onClick={() => decide('changes_requested')}
           >
             Request changes
+            <Kbd>r</Kbd>
           </Button>
         </div>
+        <p 
+          id={reasonHintId} 
+          className="m-0 mt-2 flex flex-wrap items-center gap-1 text-meta text-ink-meta">
+          <Kbd spoken>Esc</Kbd> leaves a box. Then <Kbd spoken>a</Kbd> approves, or{' '}
+          <Kbd spoken>r</Kbd> goes to the reason and, once it is written, requests changes.
+        </p>
       </form>
     </Card>
   );
