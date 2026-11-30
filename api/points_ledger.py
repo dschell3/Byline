@@ -19,10 +19,11 @@ def award_for_review(
     if assignment is None:
         raise ValueError("Submission has no assignment")
 
+    awarded_amount = points.awarded_points(db, review)
     award = PointsLedger(
         membership_id=submission.membership_id,
         submission_id=submission.id,
-        amount=points.awarded_points(db, review),
+        amount=awarded_amount,
         reason=f"Approved: {assignment.title}",
         actor_type="person",
         actor_id=author.id,
@@ -40,7 +41,7 @@ def award_for_review(
     if first_at is None:
         raise ValueError("First submission version is missing")
 
-    penalty = late_penalty_ledger_row(assignment, submission, first_at)
+    penalty = late_penalty_ledger_row(assignment, submission, first_at, awarded_amount)
     if penalty is not None:
         penalty.reason = f"Late penalty: {assignment.title}"
         db.add(penalty)

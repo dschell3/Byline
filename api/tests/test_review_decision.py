@@ -366,12 +366,12 @@ def test_late_approval_creates_separate_penalty(
     assert response.status_code == 200, response.text
 
     rows = ledger_rows(db, seeded)
-    assert [row.amount for row in rows] == [12, -10]
+    assert [row.amount for row in rows] == [12, -6]
     assert [row.reason for row in rows] == [
         f"Approved: {assignment.title}",
         f"Late penalty: {assignment.title}",
     ]
-    assert sum(row.amount for row in rows) == 2
+    assert sum(row.amount for row in rows) == 6
 
 
 def test_changes_requested_earns_no_points(client: TestClient, db: Session, seeded: Seeded) -> None:

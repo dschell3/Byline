@@ -59,14 +59,16 @@ def can_still_be_handed_in(assignment: Assignment, at: datetime) -> bool:
     return last_moment is None or as_utc(at) <= last_moment
 
 
-def points_after_late_penalty(assignment: Assignment, handed_in_at: datetime) -> int:
+def points_after_late_penalty(
+    assignment: Assignment, handed_in_at: datetime, awarded_amount: int | None = None
+) -> int:
     """What the work is worth once the late policy has been applied.
 
     On-time work, and late work under ``accepted_full_points``, keep every point.
     Under ``accepted_half_points`` late work is worth half, rounded up, so the
     intern gets the odd point: 15 becomes 8.
     """
-    full_points = assignment.points_value
+    full_points = assignment.points_value if awarded_amount is None else awarded_amount
     if not was_handed_in_late(assignment, handed_in_at):
         return full_points
     if assignment.late_policy == ACCEPTED_FULL_POINTS:
@@ -80,7 +82,10 @@ def points_after_late_penalty(assignment: Assignment, handed_in_at: datetime) ->
 
 
 def late_penalty_ledger_row(
-    assignment: Assignment, approved_submission: Submission, first_handed_in_at: datetime
+    assignment: Assignment,
+    approved_submission: Submission,
+    first_handed_in_at: datetime,
+    awarded_amount: int,
 ) -> PointsLedger | None:
     """The points-ledger row that takes points off for late work, or None if nothing is taken off.
 
@@ -88,8 +93,8 @@ def late_penalty_ledger_row(
     two always appear together. Lateness is judged on the first hand-in; the
     points belong to the submission that was approved. The row is not saved here.
     """
-    full_points = assignment.points_value
-    points_kept = points_after_late_penalty(assignment, first_handed_in_at)
+    full_points = awarded_amount
+    points_kept = points_after_late_penalty(assignment, first_handed_in_at, awarded_amount)
     points_taken_off = full_points - points_kept
     if points_taken_off == 0:
         return None

@@ -290,7 +290,12 @@ def test_a_late_penalty_is_its_own_ledger_row_and_the_total_is_half(
         reason="Approved",
         actor_type="system",
     )
-    penalty = late_penalty_ledger_row(assignment, approved, first_handed_in_at=late_by_an_hour)
+    penalty = late_penalty_ledger_row(
+        assignment,
+        approved,
+        first_handed_in_at=late_by_an_hour,
+        awarded_amount=full_award.amount,
+    )
     session.add_all([full_award, penalty])
     session.flush()
 

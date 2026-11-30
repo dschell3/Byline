@@ -137,22 +137,22 @@ def approved_submission() -> Submission:
 
 def test_on_time_work_gets_no_late_penalty_row() -> None:
     assignment = an_assignment(late_policy=ACCEPTED_HALF_POINTS)
-    assert late_penalty_ledger_row(assignment, approved_submission(), DUE) is None
+    assert late_penalty_ledger_row(assignment, approved_submission(), DUE, 12) is None
 
 
 def test_late_work_under_full_points_gets_no_late_penalty_row() -> None:
     assignment = an_assignment(late_policy=ACCEPTED_FULL_POINTS)
-    assert late_penalty_ledger_row(assignment, approved_submission(), DUE + ONE_HOUR) is None
+    assert late_penalty_ledger_row(assignment, approved_submission(), DUE + ONE_HOUR, 12) is None
 
 
 def test_late_work_under_half_points_gets_a_row_taking_off_the_other_half() -> None:
     fifteen_points = an_assignment(late_policy=ACCEPTED_HALF_POINTS, points_value=15)
-    row = late_penalty_ledger_row(fifteen_points, approved_submission(), DUE + ONE_HOUR)
+    row = late_penalty_ledger_row(fifteen_points, approved_submission(), DUE + ONE_HOUR, 12)
     assert row is not None
-    assert row.amount == -7
+    assert row.amount == -6
     assert row.membership_id == 7
     assert row.submission_id == 40
     assert row.actor_type == "system"
     assert row.reason == (
-        "Late penalty: handed in after the due date, so worth half points (8 of 15)."
+        "Late penalty: handed in after the due date, so worth half points (6 of 12)."
     )
