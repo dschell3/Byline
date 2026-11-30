@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
-import { Link, useOutletContext, useParams } from 'react-router';
+import { Link, useLocation, useNavigate, useOutletContext, useParams } from 'react-router';
 import { Badge } from '../components/ui/Badge';
 import { Button } from '../components/ui/Button';
+import { Kbd } from '../components/ui/Kbd';
 import { FileLink } from '../components/FileLink';
 import { ReviewCard } from '../components/ReviewCard';
 import { ReviewForm } from '../components/ReviewForm';
@@ -9,6 +10,16 @@ import { When } from '../components/When';
 import type { CurrentUser } from '../lib/auth';
 import { fetchHome } from '../lib/home';
 import { canReview } from '../lib/review';
+import {
+  decisionMessage,
+  fetchQueue,
+  nextAfterDecision,
+  stepThrough,
+  trailOf,
+  type QueueState,
+  type QueueTrail,
+} from '../lib/reviewQueue';
+import { useShortcuts } from '../lib/shortcuts';
 import { pointsLabel } from '../lib/work';
 import { formatInstant, viewerTimeZone } from '../lib/time';
 import {
@@ -29,10 +40,13 @@ import {
 // oldest first. SCRUM-22. One id names a version; the page shows the whole history and
 // scrolls to the version that was asked for. A supervisor reviews the latest version here,
 // on the same page the queue links to (P20, SCRUM-26).
+// SCRUM-25: opened from the queue, the page knows where it sits in it. j and k step to the
+// next and previous submission, and a decision loads the next one waiting.
 
 type State =
   | { status: 'loading' }
-  | { status: 'ready'; submission: Submission }
+  // `id` is the one this was loaded for, so stepping to the next one never shows the last.
+  | { status: 'ready'; id: string; submission: Submission }
   | { status: 'forbidden' }
   | { status: 'error' };
 
@@ -151,7 +165,11 @@ function VersionSection({
   timeZone: string;
   onComment: (versionId: number, comment: Comment) => void;
   // The supervisor's form, when this version can be reviewed.
-  review?: { criteria: Criterion[]; onReviewed: (submission: Submission) => void } | null;
+  review?: {
+    criteria: Criterion[];
+    onReviewed: (submission: Submission) => void;
+    autoFocus: boolean;
+  } | null;
 }) {
   const [replyTo, setReplyTo] = useState<Comment | null>(null);
   const grouped = threads(version.comments);
@@ -230,6 +248,7 @@ function VersionSection({
               versionId={version.id}
               criteria={review.criteria}
               onReviewed={review.onReviewed}
+              autoFocus={review.autoFocus}
             />
           )}
         </div>
@@ -280,6 +299,8 @@ export default function SubmissionPage() {
   const { id = '' } = useParams();
   const user = useOutletContext<CurrentUser>();
   const [state, setState] = useState<State>({ status: 'loading' });
+  const navigate = useNavigate();
+  const { queue: trail = null, decided = '' } = (useLocation().state as QueueState | null) ?? {};
   // The profile's zone first, then the browser's (SCRUM-15), the same source P10 uses.
   const [timeZone, setTimeZone] = useState(() => viewerTimeZone(null));
 
@@ -296,7 +317,7 @@ export default function SubmissionPage() {
   useEffect(() => {
     let current = true;
     fetchSubmission(id)
-      .then((submission) => current && setState({ status: 'ready', submission }))
+      .then((submission) => current && setState({ status: 'ready', id, submission }))
       .catch((error: unknown) => {
         if (!current) return;
         const forbidden = error instanceof SubmissionError && error.status === 403;
@@ -307,16 +328,30 @@ export default function SubmissionPage() {
     };
   }, [id]);
 
+  const loaded = state.status === 'ready' && state.id === id;
+
   useEffect(() => {
-    if (state.status !== 'ready') return;
+    if (!loaded) return;
     document.getElementById(`version-${id}`)?.scrollIntoView({ block: 'start' });
-  }, [state.status, id]);
+  }, [loaded, id]);
+
+  const current = Number(id);
+  const previousId = trail ? stepThrough(trail.ids, current, -1) : null;
+  const nextId = trail ? stepThrough(trail.ids, current, 1) : null;
+  const go = (to: number | null, queue: QueueTrail | null, message = '') => {
+    if (to === null) return;
+    const next: QueueState = { queue: queue ?? undefined, decided: message || undefined };
+    navigate(`/s/${to}`, { state: next });
+  };
+
+  useShortcuts({ j: () => go(nextId, trail), k: () => go(previousId, trail) }, trail !== null);
 
   const addComment = useCallback((versionId: number, comment: Comment) => {
     setState((previous) => {
       if (previous.status !== 'ready') return previous;
       return {
         status: 'ready',
+        id: previous.id,
         submission: {
           ...previous.submission,
           versions: previous.submission.versions.map((v) =>
@@ -327,12 +362,39 @@ export default function SubmissionPage() {
     });
   }, []);
 
-  // The API answers a review with the whole new history, so the page simply redraws from it.
-  const reviewed = useCallback((submission: Submission) => {
-    setState({ status: 'ready', submission });
-  }, []);
+  // The API answers a review with the whole new history, so the page redraws from it. From the
+  // queue, it asks the queue again (someone else may have reviewed some meanwhile) and moves on
+  // to the next one waiting, or back to the queue when there is nothing left.
+  const reviewed = useCallback(
+    async (submission: Submission) => {
+      setState({ status: 'ready', id, submission });
+      if (!trail) return;
+      const latest = submission.versions[submission.versions.length - 1];
+      const message = decisionMessage(
+        latest?.status === 'approved' ? 'approved' : 'changes_requested',
+        submission.member.full_name,
+        submission.assignment.title,
+      );
+      let fresh;
+      try {
+        fresh = await fetchQueue(trail.filters);
+      } catch {
+        return; // The decision is saved and shown; the reviewer can go back to the queue.
+      }
+      const freshTrail = trailOf(fresh, trail.filters);
+      const next = nextAfterDecision(trail.ids, Number(id), freshTrail.ids);
+      if (next === null) {
+        const done: QueueState = { decided: message };
+        navigate('/review', { state: done });
+      } else {
+        go(next, freshTrail, message);
+      }
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [id, trail, navigate],
+  );
 
-  if (state.status === 'loading') return null;
+  if (state.status === 'loading' || (state.status === 'ready' && !loaded)) return null;
   if (state.status === 'forbidden') {
     return (
       <main className="flex-1 px-4 py-10 lg:px-14">
@@ -359,8 +421,52 @@ export default function SubmissionPage() {
   const requested = versions.find((v) => String(v.id) === id) ?? versions[versions.length - 1];
   const due = assignment.due_at ? formatInstant(assignment.due_at, timeZone) : null;
 
+  const position = trail ? trail.ids.indexOf(current) : -1;
+
   return (
     <main className="flex-1 px-4 pb-12 pt-6 lg:px-14 lg:pt-14">
+      {decided && (
+        <p role="status" className="m-0 mb-4 text-body font-semibold text-ink">
+          {decided}
+        </p>
+      )}
+      {trail && (
+        <nav
+          aria-label="Review queue"
+          className="z-10 mb-6 sm:sticky sm:top-2 flex max-w-[960px] flex-col gap-3 rounded-lg border border-line bg-surface-recessed px-4 py-3 shadow-sm sm:flex-row sm:items-center sm:justify-between"
+        >
+          <p className="m-0 text-meta text-ink-body">
+            <Link to="/review" className="font-semibold text-link">
+              Review queue
+            </Link>
+            {position >= 0 && ` · ${position + 1} of ${trail.ids.length}`}
+          </p>
+          <div className="flex gap-2">
+            <Button
+              type="button"
+              size="sm"
+              variant="secondary"
+              disabled={previousId === null}
+              aria-keyshortcuts="k"
+              onClick={() => go(previousId, trail)}
+            >
+              Previous
+              <Kbd>k</Kbd>
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant="secondary"
+              disabled={nextId === null}
+              aria-keyshortcuts="j"
+              onClick={() => go(nextId, trail)}
+            >
+              Next
+              <Kbd>j</Kbd>
+            </Button>
+          </div>
+        </nav>
+      )}
       <p className={EYEBROW}>Submission</p>
       <div className="mt-1 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <h1 className="m-0 text-page-title tracking-[-0.01em]">{assignment.title}</h1>
@@ -412,7 +518,11 @@ export default function SubmissionPage() {
             onComment={addComment}
             review={
               canReview(user?.roles ?? [], v, versions)
-                ? { criteria: assignment.criteria ?? [], onReviewed: reviewed }
+                ? {
+                    criteria: assignment.criteria ?? [],
+                    onReviewed: reviewed,
+                    autoFocus: trail !== null,
+                  }
                 : null
             }
           />

@@ -15,6 +15,8 @@ export type TableProps<T> = {
   getRowKey: (row: T) => string;
   caption?: string;
   emptyMessage?: string;
+  // SCRUM-25: the row the keyboard is on. It is outlined and scrolled into view.
+  currentRowKey?: string | null;
 };
 
 type Sort = { key: string; dir: 'asc' | 'desc' };
@@ -25,6 +27,7 @@ export function Table<T>({
   getRowKey,
   caption = '',
   emptyMessage = 'Nothing here yet.',
+  currentRowKey = null,
 }: TableProps<T>) {
   const [sort, setSort] = useState<Sort | null>(null);
 
@@ -99,7 +102,20 @@ export function Table<T>({
             </tr>
           ) : (
             sortedRows.map((row) => (
-              <tr key={getRowKey(row)} className="border-t border-line">
+              <tr
+                key={getRowKey(row)}
+                aria-current={getRowKey(row) === currentRowKey ? 'true' : undefined}
+                ref={
+                  getRowKey(row) === currentRowKey
+                    ? (el) => el?.scrollIntoView?.({ block: 'nearest' })
+                    : undefined
+                }
+                className={`border-t border-line ${
+                  getRowKey(row) === currentRowKey
+                    ? 'bg-surface-recessed [&>td:first-child]:border-l-4 [&>td:first-child]:border-l-primary [&>td:first-child]:pl-3'
+                    : ''
+                }`}
+              >
                 {columns.map((c) => (
                   <td key={c.key} className="px-4 py-3 align-middle text-ink">
                     {c.render(row)}
