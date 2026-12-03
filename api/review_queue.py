@@ -132,7 +132,8 @@ def queue(
         .outerjoin(Team, Team.id == Membership.team_id)
         .outerjoin(Cohort, Cohort.id == Membership.cohort_id)
         .outerjoin(Track, Track.id == Membership.track_id)
-        .where(condition)
+        # A deactivated member's work is not waiting on anyone (#46).
+        .where(condition, Membership.is_active.is_(True))
     )
 
     # The dropdowns offer everything in scope, whatever is filtered right now.
