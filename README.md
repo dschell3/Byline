@@ -163,15 +163,12 @@ Every merge to `main` deploys both services. The stack is declared in `render.ya
 Fall dates are merge dates on `main`. Spring sprints are the Jira plan as it stands in December; their dates are estimates and will move once the client's feedback over the break comes in. Every card is in [Jira](https://csus-team-notchuds.atlassian.net/jira/software/projects/SCRUM/boards/1/backlog).
 
 ```mermaid
-%%{init: {"theme": "base", "themeVariables": {
-  "fontFamily": "sans-serif",
-  "titleColor": "#C3A36A", "textColor": "#C3A36A", "taskTextOutsideColor": "#C3A36A",
-  "sectionBkgColor": "transparent", "altSectionBkgColor": "transparent", "sectionBkgColor2": "transparent",
-  "gridColor": "#8A9690",
-  "doneTaskBkgColor": "#285141", "doneTaskBorderColor": "#285141", "taskTextColor": "#FFFFFF", "taskTextDarkColor": "#C3A36A",
+%%{init: {"themeVariables": {
+  "doneTaskBkgColor": "#285141", "doneTaskBorderColor": "#285141",
   "taskBkgColor": "#C3A36A", "taskBorderColor": "#C3A36A",
   "activeTaskBkgColor": "#C3A36A", "activeTaskBorderColor": "#C3A36A",
-  "critBkgColor": "#285141", "critBorderColor": "#285141"
+  "critBkgColor": "#285141", "critBorderColor": "#285141",
+  "sectionBkgColor": "transparent", "altSectionBkgColor": "transparent", "sectionBkgColor2": "transparent"
 }}}%%
 gantt
     title Byline, CSC 190 and 191
