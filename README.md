@@ -49,7 +49,7 @@ Planned for CSC 191:
 - Notifications.
 - An AI review assistant that drafts a score and feedback for the reviewer. It never approves work or awards points.
 
-Nice to have: Excel import, GitHub, Discord, Slack and calendar integrations, analytics.
+Nice to have: Excel import, GitHub, WhatsApp and calendar integrations, analytics.
 
 ## Tech stack
 

@@ -323,12 +323,9 @@ P15 (`/points`) reads one endpoint. The total is the SUM of the member's
   score, the sum of the review's criterion scores. SCRUM-28 writes the award
   row with it; change the rule there and both sides follow.
 
-Nothing writes ledger rows until SCRUM-28, so seed one member's worth to see
-the page (an award, a late penalty and the correction that reverses it):
-
-```bash
-python scripts/seed_points.py amara@example.com --password "pick one"
-```
+Rows come from real approvals (SCRUM-28). To see the page locally, seed a
+submission with `scripts/seed_submission.py` and approve it from the review
+screen.
 
 ## Assignment page (SCRUM-18)
 
@@ -485,7 +482,6 @@ runs, so import new model modules there as they are added.
 | `alembic.ini`, `alembic/` | Migration config and scripts |
 | `scripts/create_invite.py` | Dev helper: make an invite link (goes away with SCRUM-39/42) |
 | `scripts/seed_submission.py` | Dev helper: one member's reviewed, resubmitted submission for P13 and P14 (goes away with SCRUM-19 and the Sprint 4 review cards) |
-| `scripts/seed_points.py` | Dev helper: three ledger rows for P15 on top of seed_submission.py (goes away with SCRUM-28) |
 | `tests/` | pytest suite |
 | `requirements.txt` | Pinned dependencies |
 | `requirements-dev.txt` | Dev tools on top of the runtime pins (ruff) |
