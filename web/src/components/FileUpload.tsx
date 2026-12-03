@@ -70,7 +70,9 @@ export function FileUpload({
     const result = await uploadFile(file, (fraction) => patch(key, { progress: fraction }));
     if (result.ok) {
       setInFlight((current) => current.filter((f) => f.key !== key));
-      onChange([...latest.current, result.file]);
+      // Write through the ref too, so a second upload finishing in the same tick sees this one.
+      latest.current = [...latest.current, result.file];
+      onChange(latest.current);
     } else {
       patch(key, { error: failureMessage(result.failure, limits) });
     }

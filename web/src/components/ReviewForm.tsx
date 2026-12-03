@@ -182,9 +182,11 @@ export function ReviewForm({
           <h4 id={`review-form-${versionId}`} className="m-0 text-card-title text-ink">
             Your review
           </h4>
-          <p className="m-0 text-body font-semibold text-ink" aria-live="polite">
-            {reviewScoreLabel(runningScores(criteria, drafts))}
-          </p>
+          {criteria.length > 0 && (
+            <p className="m-0 text-body font-semibold text-ink" aria-live="polite">
+              {reviewScoreLabel(runningScores(criteria, drafts))}
+            </p>
+          )}
         </div>
 
         {criteria.length === 0 ? (

@@ -165,10 +165,10 @@ Fall dates are merge dates on `main`. Spring sprints are the Jira plan as it sta
 ```mermaid
 %%{init: {"theme": "base", "themeVariables": {
   "fontFamily": "sans-serif",
-  "titleColor": "#263B39", "textColor": "#263B39", "taskTextDarkColor": "#263B39",
-  "sectionBkgColor": "#F7F8F6", "altSectionBkgColor": "#FFFFFF", "sectionBkgColor2": "#F7F8F6",
-  "gridColor": "#C9D2CC",
-  "doneTaskBkgColor": "#285141", "doneTaskBorderColor": "#285141", "taskTextColor": "#FFFFFF",
+  "titleColor": "#C3A36A", "textColor": "#C3A36A", "taskTextOutsideColor": "#C3A36A",
+  "sectionBkgColor": "transparent", "altSectionBkgColor": "transparent", "sectionBkgColor2": "transparent",
+  "gridColor": "#8A9690",
+  "doneTaskBkgColor": "#285141", "doneTaskBorderColor": "#285141", "taskTextColor": "#FFFFFF", "taskTextDarkColor": "#C3A36A",
   "taskBkgColor": "#C3A36A", "taskBorderColor": "#C3A36A",
   "activeTaskBkgColor": "#C3A36A", "activeTaskBorderColor": "#C3A36A",
   "critBkgColor": "#285141", "critBorderColor": "#285141"
