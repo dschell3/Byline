@@ -58,7 +58,7 @@ Nice to have: Excel import, GitHub, WhatsApp and calendar integrations, analytic
 | Front end | React 19, TypeScript, Vite, Tailwind CSS 3, React Router |
 | API | Python 3.13, FastAPI, SQLAlchemy 2, Alembic, psycopg 3 |
 | Database | PostgreSQL 16 |
-| File storage | Cloudflare R2 (S3 API) in staging, local disk in development |
+| File storage | Cloudflare R2 (S3 API) on the live site, local disk in development |
 | Quality | ruff (Python), ESLint with the Airbnb config and Prettier (TypeScript), pre-commit hooks, pytest, Vitest |
 | CI | GitHub Actions: pytest, ruff, vitest and eslint on every pull request |
 | Hosting | Render: static site, web service and managed Postgres, declared in `render.yaml` |
@@ -160,7 +160,7 @@ Every merge to `main` deploys both services. The stack is declared in `render.ya
 
 ## Timeline
 
-Fall dates are merge dates on `main`. Spring sprints are the Jira plan as it stands in December; their dates are estimates and will move once the client's feedback over the break comes in. Every card is in [Jira](https://csus-team-notchuds.atlassian.net/jira/software/projects/SCRUM/boards/1/backlog).
+Fall dates are merge dates on `main`. Spring sprints and their dates are the Jira plan as it stands in December. The contents will move once the client's feedback over the break comes in. Every card is in [Jira](https://csus-team-notchuds.atlassian.net/jira/software/projects/SCRUM/boards/1/backlog).
 
 ```mermaid
 %%{init: {"themeVariables": {
@@ -186,12 +186,11 @@ gantt
     This README                        :milestone, crit, 2026-12-11, 0d
 
     section CSC 191 (planned)
-    Sprint 5, supervisor views                :2027-01-25, 14d
-    Sprint 6, admin screens and the byline    :2027-02-08, 14d
-    Sprint 7, email, AI assistant, monitoring :2027-02-22, 14d
-    Sprint 8, accessibility and security      :2027-03-08, 14d
-    Sprint 9, handover and showcase           :2027-03-29, 14d
-    Final presentation                        :milestone, 2027-05-03, 0d
+    Sprint 5, supervisor views                :2027-01-19, 2027-02-01
+    Sprint 6, admin screens and the byline    :2027-02-02, 2027-02-15
+    Sprint 7, email, AI assistant, monitoring :2027-02-16, 2027-03-01
+    Sprint 8, accessibility and security      :2027-03-02, 2027-03-15
+    Sprint 9, handover and showcase           :2027-03-16, 2027-03-29
 ```
 
 | Sprint | What it delivers | Jira |
