@@ -372,7 +372,7 @@ function ProfileEditor({ profile }: { profile: Profile }) {
               <p className="m-0 mt-4 border-t border-line pt-4 text-meta text-ink-meta">
                 What becomes visible, and what never does, is spelled out on{' '}
                 <Link to="/privacy" className="font-semibold text-ink underline">
-                  the consent notice
+                  the Privacy Policy
                 </Link>
                 .
               </p>
