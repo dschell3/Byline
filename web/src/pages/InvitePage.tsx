@@ -170,11 +170,11 @@ function JoinForm({ invite, token }: { invite: Invite; token: string }) {
       <p className="m-0 text-meta font-normal text-ink-meta">
         By joining you agree to the{' '}
         <Link to="/terms" className="font-semibold text-link underline">
-          terms
+          Terms of Use
         </Link>{' '}
         and the{' '}
         <Link to="/privacy" className="font-semibold text-link underline">
-          privacy notice
+          Privacy Policy
         </Link>
         . Publishing your byline publicly is a separate choice, off by default, and you make it
         later.

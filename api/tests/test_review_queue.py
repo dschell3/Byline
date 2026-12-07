@@ -173,6 +173,19 @@ def test_an_admin_sees_every_team(client: TestClient, world: World) -> None:
     assert len(ids(client.get("/review/queue").json())) == 3
 
 
+def test_a_deactivated_member_drops_out_of_the_queue(
+    client: TestClient, db: Session, world: World
+) -> None:
+    older, newer = world.design_work
+    db.get(Membership, newer.membership_id).is_active = False
+    db.flush()
+    sign_in(client, SUPERVISOR)
+    assert ids(client.get("/review/queue").json()) == [older.id]
+    client.post("/auth/sign-out")
+    sign_in(client, ADMIN)
+    assert newer.id not in ids(client.get("/review/queue").json())
+
+
 def test_interns_are_turned_away(client: TestClient) -> None:
     sign_in(client, INTERN)
     r = client.get("/review/queue")
